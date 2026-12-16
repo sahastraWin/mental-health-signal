@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mental Health Signal</title>
+<meta name="description" content="See how a student's daily habits relate to a predicted mental health score." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M12 3a9 9 0 0 1 9 9' stroke='%23BE8A00'/%3E%3Cpath d='M18 18.7a9 9 0 0 1-12 0' stroke='%23159A9C'/%3E%3Cpath d='M3 12a9 9 0 0 1 4-7.5' stroke='%233B49B0'/%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;600;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet" />
+<script>
+  // Set the theme before first paint so the page never flashes
+  try { document.documentElement.dataset.theme = localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "night" : "day"); }
+  catch { document.documentElement.dataset.theme = "day"; }
+</script>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<header class="topbar">
+  <h1 class="wordmark">Mental Health Signal</h1>
+  <p class="status" id="status" data-state="connecting" role="status"><span class="status-dot" aria-hidden="true"></span><span id="status-text">Connecting to model</span></p>
+  <button type="button" class="quiet-btn" id="theme-btn" title="Switch colour theme">Night</button>
+</header>
+
+<main class="layout">
+
+  <!-- The reading: the day as a 24-hour dial, the score at its centre -->
+  <section class="reading" id="reading" aria-label="Predicted score">
+    <div class="dial-wrap">
+      <svg class="dial" viewBox="0 0 400 400" role="img" aria-labelledby="dial-desc">
+        <desc id="dial-desc"></desc>
+        <g id="dial-ticks"></g>
+        <circle class="ring-base" cx="200" cy="200" r="150" stroke-width="24" />
+        <circle class="ring-base" cx="200" cy="200" r="122" stroke-width="12" />
+        <path class="seg seg-sleep" data-seg="sleep" />
+        <path class="seg seg-study" data-seg="study" />
+        <path class="seg seg-move" data-seg="move" />
+        <path class="seg seg-screen" data-seg="screen" />
+      </svg>
+      <div class="score" id="score" aria-live="polite">
+        <span class="score-label">Predicted score</span>
+        <span class="score-value" id="score-value">–</span>
+        <span class="score-label">out of 10</span>
+      </div>
+      <div class="tip" id="dial-tip" hidden></div>
+    </div>
+
+    <div class="verdict">
+      <div id="verdict-ok">
+        <h2 id="verdict-title">Reading the day…</h2>
+        <p class="verdict-copy" id="verdict-copy">&nbsp;</p>
+        <figure class="peers">
+          <div class="plot" id="peers"></div>
+          <figcaption>Scores of 4,998 students in the dataset</figcaption>
+        </figure>
+      </div>
+      <div id="verdict-error" hidden>
+        <h2 id="error-title"></h2>
+        <p class="verdict-copy" id="error-copy"></p>
+        <pre id="error-cmd">python -m uvicorn main:app --port 2200</pre>
+        <button type="button" class="solid-btn" id="retry-btn">Try again</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Inputs -->
+  <form class="panel controls" id="controls" aria-label="Your day">
+    <div class="panel-head">
+      <h2>Your day</h2>
+      <button type="button" class="quiet-btn" id="reset-btn" disabled>Reset</button>
+    </div>
+    <p class="panel-note" id="origin-note">Starting from a typical student. Move anything to make it yours.</p>
+
+    <div id="sliders"></div>
+    <p class="warn" id="hours-warn" role="status" hidden></p>
+
+    <fieldset class="stress">
+      <legend>Stress level</legend>
+      <div class="segmented">
+        <label><input type="radio" name="stress_level" value="Low" /><span>Low</span></label>
+        <label><input type="radio" name="stress_level" value="Medium" /><span>Medium</span></label>
+        <label><input type="radio" name="stress_level" value="High" checked /><span>High</span></label>
+        <label><input type="radio" name="stress_level" value="Very High" /><span>Very high</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="about">
+      <legend>About you</legend>
+      <label>Age<input type="number" name="age" min="10" max="100" step="1" value="21" inputmode="numeric" /></label>
+      <label>Gender
+        <select name="gender"><option selected>Male</option><option>Female</option></select></label>
+      <label>Level
+        <select name="academic_level"><option>High School</option><option selected>Undergraduate</option><option>Graduate</option></select></label>
+      <label>Country
+        <select name="country"><option value="Other" selected>Not listed</option><option>Australia</option><option>Canada</option><option>France</option><option>Germany</option><option>India</option><option>Mexico</option><option>Turkey</option><option>UK</option><option>USA</option></select></label>
+      <label>Main app
+        <select name="most_used_platform"><option>Facebook</option><option selected>Instagram</option><option>KakaoTalk</option><option>LINE</option><option>LinkedIn</option><option>Snapchat</option><option>TikTok</option><option>Twitter</option><option>VKontakte</option><option>WeChat</option><option>WhatsApp</option><option>YouTube</option></select></label>
+      <label>Mostly for
+        <select name="purpose_of_use"><option>Education</option><option selected>Entertainment</option><option>Networking</option><option>News</option></select></label>
+    </fieldset>
+    <p class="warn" id="age-warn" role="status" hidden></p>
+  </form>
+
+  <!-- Explanation -->
+  <section class="panel drivers" aria-labelledby="drivers-title">
+    <div>
+      <h2 id="drivers-title">What drives the score</h2>
+      <p class="panel-note">Share of the model's decision. Pick one to explore it.</p>
+      <div class="driver-options" id="drivers" role="radiogroup" aria-labelledby="drivers-title"></div>
+      <p class="panel-note rest">The rest is spread over country, app, purpose, age, level, gender and stress. Stress alone is under 1%.</p>
+    </div>
+    <div class="drivers-chart">
+      <h3 id="sweep-title">&nbsp;</h3>
+      <p class="panel-note" id="sweep-note">&nbsp;</p>
+      <div class="plot" id="sweep"></div>
+      <details class="values" id="sweep-values" hidden>
+        <summary>Show as table</summary>
+        <div class="table-wrap"><table>
+          <thead><tr><th scope="col" id="table-x"></th><th scope="col">Predicted score</th></tr></thead>
+          <tbody id="sweep-rows"></tbody>
+        </table></div>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>This is a learning project, not a clinical tool. It describes patterns in a dataset and can't diagnose anyone. If things feel heavy, talk to someone you trust or your campus counselling service.</p>
+  <p>Random forest built on 4,998 student records. On held-out students it explains 88% of the variation (R²) and is off by 0.35 points on average.</p>
+</footer>
+
+<div class="mini" id="mini" aria-hidden="true"><span>Predicted score</span><strong id="mini-value">–</strong></div>
+
+<script src="script.js"></script>
+</body>
+</html>
